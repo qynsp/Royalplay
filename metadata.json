@@ -1,0 +1,6 @@
+{
+  "name": "RoyalPlay",
+  "description": "Unified Telegram gaming platform combining Bingo, Keno, and Ludo with one account, shared wallet, manual Telebirr/CBE Birr payments, and unified admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-obsidian: #0a0d14;
+    --surface-1: #111622;
+    --surface-2: #171e2e;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --gold-primary: #f5b731;
+    --emerald-secondary: #10b981;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-obsidian);
+    color: #f4f6fb;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-pb {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+}
+
+@keyframes dice-tumble {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  30% {
+    transform: rotate(-18deg) scale(1.12);
+  }
+  65% {
+    transform: rotate(16deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.animate-dice-tumble {
+  animation: dice-tumble 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ball-pop {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.4;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-ball-pop {
+  animation: ball-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}

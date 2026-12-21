@@ -191,14 +191,10 @@ export function HomeView({
       </div>
 
       {/* Account Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-3">
         {[
           { label: t('home.statPlayed'), value: String(user.totalGamesPlayed) },
           { label: t('home.statWon'), value: String(user.totalGamesWon) },
-          {
-            label: t('home.statDeposited'),
-            value: `${formatEtb(wallet.totalDepositedCents)} ${t('common.etb')}`,
-          },
           {
             label: t('home.statTotalWon'),
             value: `${formatEtb(wallet.totalWonCents)} ${t('common.etb')}`,

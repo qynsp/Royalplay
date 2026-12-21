@@ -203,7 +203,7 @@ export function ProfileSupportView({ mode, user, wallet, onNotify }: ProfileSupp
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
             {
               label: t('profile.totalWagered'),
@@ -212,10 +212,6 @@ export function ProfileSupportView({ mode, user, wallet, onNotify }: ProfileSupp
             {
               label: t('profile.totalWon'),
               val: `${formatEtb(wallet.totalWonCents)} ${t('common.etb')}`,
-            },
-            {
-              label: t('profile.totalDeposited'),
-              val: `${formatEtb(wallet.totalDepositedCents)} ${t('common.etb')}`,
             },
             {
               label: t('profile.totalWithdrawn'),

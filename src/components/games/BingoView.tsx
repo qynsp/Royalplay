@@ -443,7 +443,25 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
     </div>
   );
 
-  const renderCartelaCard = (ticket: BingoTicketData) => {
+  const renderCartelaLegend = () => (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> {t('bingo.legendCalled')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" /> {t('bingo.legendLatest')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-sm border border-amber-400/70 bg-amber-400/20" />{' '}
+          {t('bingo.legendMarked')}
+        </span>
+      </div>
+      <span>{t('bingo.tapToMark')}</span>
+    </div>
+  );
+
+  const renderCartelaCard = (ticket: BingoTicketData, isDual = false) => {
     const progress = getCardProgress(ticket.cardJson, drawnSet);
     const isOneAway = progress.bestLineRemaining === 1 && game.status === 'active';
     const isLineReady = progress.bestLineRemaining === 0 && game.status === 'active';
@@ -451,26 +469,36 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
     return (
       <div
         key={ticket.id}
-        className={`panel p-3 sm:p-4 ${
+        className={`panel flex min-w-0 flex-col ${
+          isDual ? 'p-1.5 sm:p-3.5' : 'p-3 sm:p-4'
+        } ${
           isLineReady
-            ? 'border-emerald-400/70 ring-1 ring-emerald-400/40'
+            ? 'border-emerald-400/70 ring-2 ring-emerald-400/50'
             : isOneAway
             ? 'border-amber-400/50'
             : ''
         }`}
       >
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2 text-sm">
+        <div className={`${isDual ? 'mb-1.5 sm:mb-2.5' : 'mb-2.5'} flex flex-wrap items-center justify-between gap-1`}>
+          <div className="min-w-0">
+            <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${isDual ? 'text-[11px] sm:text-sm' : 'text-sm'}`}>
               <span className="font-bold text-amber-400 tabular-nums">
                 {t('bingo.cartelaLabel', { num: ticket.cartelaNumber })}
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="text-xs text-slate-300 tabular-nums">
+              <span className="hidden text-slate-600 sm:inline">·</span>
+              <span className={`${isDual ? 'text-[10px] sm:text-xs' : 'text-xs'} text-slate-300 tabular-nums`}>
                 {t('bingo.hitsOutOf24', { hits: progress.hits })}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 tabular-nums">
+            <p
+              className={`${isDual ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'} tabular-nums ${
+                isLineReady
+                  ? 'font-bold text-emerald-300'
+                  : isOneAway
+                  ? 'font-semibold text-amber-300'
+                  : 'text-slate-400'
+              }`}
+            >
               {isLineReady
                 ? t('bingo.lineReady')
                 : isOneAway
@@ -478,28 +506,15 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
                 : t('bingo.stakeLabel', { amount: formatEtb(ticket.stakeCents) })}
             </p>
           </div>
-          {game.status === 'active' && (
-            <button
-              type="button"
-              disabled={claimingTicketId !== null}
-              onClick={() => handleClaimBingo(ticket.id)}
-              className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-bold transition disabled:opacity-50 ${
-                isLineReady
-                  ? 'bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 hover:bg-emerald-300'
-                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-              }`}
-            >
-              <Award className="h-4 w-4" />
-              {claimingTicketId === ticket.id ? t('bingo.checking') : t('bingo.claimBingo')}
-            </button>
-          )}
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5 text-center sm:gap-2">
+        <div className={`grid grid-cols-5 text-center ${isDual ? 'gap-0.5 sm:gap-1.5' : 'gap-1.5 sm:gap-2'}`}>
           {BINGO_LETTERS.map((letter) => (
             <div
               key={letter}
-              className="rounded-lg bg-amber-400/15 py-1.5 text-xs font-extrabold tracking-wide text-amber-300 sm:text-sm"
+              className={`rounded-md bg-amber-400/15 font-extrabold tracking-wide text-amber-300 ${
+                isDual ? 'py-1 text-[10px] sm:rounded-lg sm:py-1.5 sm:text-sm' : 'rounded-lg py-1.5 text-xs sm:text-sm'
+              }`}
             >
               {letter}
             </div>
@@ -535,9 +550,15 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
                             : ''
                         }`
                   }
-                  className={`relative flex min-h-[48px] items-center justify-center rounded-xl font-mono-num text-base font-bold transition sm:min-h-[54px] sm:text-lg ${
+                  className={`relative flex items-center justify-center font-mono-num font-bold transition ${
+                    isDual
+                      ? 'min-h-[36px] rounded-md text-[12px] sm:min-h-[48px] sm:rounded-xl sm:text-base'
+                      : 'min-h-[48px] rounded-xl text-base sm:min-h-[54px] sm:text-lg'
+                  } ${
                     isFree
-                      ? 'cursor-default border border-amber-400/50 bg-amber-400/18 text-xs font-extrabold text-amber-300'
+                      ? `cursor-default border border-amber-400/50 bg-amber-400/18 font-extrabold text-amber-300 ${
+                          isDual ? 'text-[8px] sm:text-xs' : 'text-xs'
+                        }`
                       : isLatest
                       ? 'animate-match-flash border-2 border-amber-300 bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/30'
                       : isDrawn
@@ -549,10 +570,18 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
                 >
                   {isFree ? t('bingo.free') : num}
                   {!isFree && isDrawn && !isLatest && (
-                    <Check className="absolute top-1 right-1 h-2.5 w-2.5 text-slate-950/80" />
+                    <Check
+                      className={`absolute top-0.5 right-0.5 h-2.5 w-2.5 text-slate-950/80 ${
+                        isDual ? 'hidden sm:block sm:top-1 sm:right-1' : 'top-1 right-1'
+                      }`}
+                    />
                   )}
                   {!isFree && isManual && !isDrawn && (
-                    <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-amber-300" />
+                    <span
+                      className={`absolute rounded-full bg-amber-300 ${
+                        isDual ? 'top-0.5 right-0.5 h-1 w-1 sm:top-1.5 sm:right-1.5 sm:h-1.5 sm:w-1.5' : 'top-1.5 right-1.5 h-1.5 w-1.5'
+                      }`}
+                    />
                   )}
                 </button>
               );
@@ -560,21 +589,29 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
           )}
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> {t('bingo.legendCalled')}
+        {game.status === 'active' && (
+          <button
+            type="button"
+            disabled={claimingTicketId !== null}
+            onClick={() => handleClaimBingo(ticket.id)}
+            className={`mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl font-extrabold tracking-wide transition active:scale-[0.98] disabled:opacity-50 ${
+              isDual
+                ? 'min-h-[48px] px-2 text-xs sm:mt-3 sm:min-h-[54px] sm:gap-2 sm:px-4 sm:text-sm'
+                : 'min-h-[56px] px-5 text-base shadow-lg'
+            } ${
+              isLineReady
+                ? 'animate-pulse bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-400/35 hover:bg-emerald-300'
+                : 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 hover:bg-emerald-400'
+            }`}
+          >
+            <Award className={`${isDual ? 'h-4 w-4 sm:h-5 sm:w-5' : 'h-5 w-5'} shrink-0`} />
+            <span className="truncate">
+              {claimingTicketId === ticket.id ? t('bingo.checking') : t('bingo.claimBingo')}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" /> {t('bingo.legendLatest')}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm border border-amber-400/70 bg-amber-400/20" />{' '}
-              {t('bingo.legendMarked')}
-            </span>
-          </div>
-          <span>{t('bingo.tapToMark')}</span>
-        </div>
+          </button>
+        )}
+
+        {!isDual && <div className="mt-2.5">{renderCartelaLegend()}</div>}
       </div>
     );
   };
@@ -676,14 +713,6 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
               >
                 {formatStatusLabel(game.status)}
               </span>
-              {countdownSecs !== null && (
-                <>
-                  <span className="text-slate-600">·</span>
-                  <span className="inline-flex items-center gap-1 font-mono-num text-emerald-400">
-                    <Clock className="h-3.5 w-3.5" /> {countdownSecs}s
-                  </span>
-                </>
-              )}
             </div>
             <h2 className="mt-0.5 text-xl font-bold text-white">{t('bingo.title')}</h2>
             <p className="mt-0.5 text-xs text-slate-400">
@@ -703,6 +732,21 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {countdownSecs !== null && (
+              <div
+                className={`flex items-center gap-2 rounded-2xl border-2 px-3.5 py-2 sm:px-4 sm:py-2.5 ${
+                  countdownSecs <= 5
+                    ? 'animate-pulse border-rose-400 bg-rose-500/20 text-rose-200'
+                    : 'border-amber-400/70 bg-amber-400/15 text-amber-200'
+                }`}
+                aria-live="polite"
+              >
+                <Clock className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
+                <span className="font-mono-num text-2xl font-extrabold leading-none tracking-tight text-white sm:text-3xl">
+                  {countdownSecs}s
+                </span>
+              </div>
+            )}
             <SoundToggleButton compact />
             <button
               type="button"
@@ -810,9 +854,18 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
         </div>
 
         {mobileTab === 'play' && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {data.myTickets.length > 0 ? (
-              data.myTickets.map(renderCartelaCard)
+              <>
+                <div className={`grid ${data.myTickets.length > 1 ? 'grid-cols-2 gap-1.5 sm:gap-3' : 'grid-cols-1'}`}>
+                  {data.myTickets.map((ticket) =>
+                    renderCartelaCard(ticket, data.myTickets.length > 1)
+                  )}
+                </div>
+                {data.myTickets.length > 1 && (
+                  <div className="panel px-3 py-2">{renderCartelaLegend()}</div>
+                )}
+              </>
             ) : (
               <EmptyState
                 icon={<Grid3X3 className="h-5 w-5" />}
@@ -851,12 +904,19 @@ export function BingoView({ userId, wallet, onWalletSync, onNotify }: BingoViewP
       </div>
 
       {/* Desktop Split-Screen Layout */}
-      <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start lg:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
           {data.myTickets.length > 0 ? (
-            <div className={`grid gap-4 ${data.myTickets.length > 1 ? 'xl:grid-cols-2' : 'max-w-lg'}`}>
-              {data.myTickets.map(renderCartelaCard)}
-            </div>
+            <>
+              <div className={`grid gap-3 ${data.myTickets.length > 1 ? 'grid-cols-2' : 'max-w-lg'}`}>
+                {data.myTickets.map((ticket) =>
+                  renderCartelaCard(ticket, data.myTickets.length > 1)
+                )}
+              </div>
+              {data.myTickets.length > 1 && (
+                <div className="panel px-3.5 py-2.5">{renderCartelaLegend()}</div>
+              )}
+            </>
           ) : (
             <EmptyState
               icon={<Grid3X3 className="h-5 w-5" />}

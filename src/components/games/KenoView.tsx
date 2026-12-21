@@ -268,14 +268,6 @@ export function KenoView({ wallet, onWalletSync, onNotify }: KenoViewProps) {
               >
                 {getPhaseLabel(round?.status)}
               </span>
-              {round?.status === 'WAITING' && (
-                <>
-                  <span className="text-slate-600">·</span>
-                  <span className="inline-flex items-center gap-1 font-mono-num text-emerald-400">
-                    <Clock className="h-3.5 w-3.5" /> {t('keno.timeLeft', { secs: remainingSeconds })}
-                  </span>
-                </>
-              )}
             </div>
             <h2 className="mt-0.5 text-xl font-bold text-white">{t('keno.title')}</h2>
             <p className="mt-0.5 text-xs text-slate-400">
@@ -288,6 +280,21 @@ export function KenoView({ wallet, onWalletSync, onNotify }: KenoViewProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {round?.status === 'WAITING' && (
+              <div
+                className={`flex items-center gap-2 rounded-2xl border-2 px-3.5 py-2 sm:px-4 sm:py-2.5 ${
+                  remainingSeconds <= 5
+                    ? 'animate-pulse border-rose-400 bg-rose-500/20 text-rose-200'
+                    : 'border-amber-400/70 bg-amber-400/15 text-amber-200'
+                }`}
+                aria-live="polite"
+              >
+                <Clock className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
+                <span className="font-mono-num text-2xl font-extrabold leading-none tracking-tight text-white sm:text-3xl">
+                  {remainingSeconds}s
+                </span>
+              </div>
+            )}
             <SoundToggleButton compact />
             <button
               type="button"

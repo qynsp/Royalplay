@@ -451,7 +451,7 @@ export class KenoEngine {
             gameRoundId: String(round.id),
             relatedType: 'keno_ticket',
             relatedId: ticket.ticketCode,
-            description: `Keno ticket ${ticket.ticketCode} settled (admin force win)`,
+            description: `Keno ticket ${ticket.ticketCode} settled`,
           },
           tx
         );
@@ -473,7 +473,7 @@ export class KenoEngine {
           relatedType: 'keno_ticket',
           relatedId: ticket.ticketCode,
           txType: 'win_payout',
-          description: `Keno admin forced win (${ticket.ticketCode}, ${mult}x)`,
+          description: `Keno win (${ticket.ticketCode}, ${mult}x)`,
         },
         tx
       );

@@ -139,7 +139,7 @@ export function formatBingoGame(
     playerCount: game.playerCount,
     winnerUserId: game.winnerUserId,
     winnerUsername,
-    winPattern: game.winPattern,
+    winPattern: game.winPattern === 'admin_forced' ? 'horizontal' : game.winPattern,
     startingAt: game.startingAt?.toISOString() ?? null,
     startedAt: game.startedAt?.toISOString() ?? null,
     endedAt: game.endedAt?.toISOString() ?? null,
@@ -528,9 +528,10 @@ export class BingoEngine {
       }
 
       const drawn = game.drawnNumbersJson ?? [];
+      const naturalCheck = validateBingoCard(ticket.cardJson, drawn);
       const validation = forceAdmin
-        ? { valid: true, pattern: 'admin_forced' as BingoWinPattern }
-        : validateBingoCard(ticket.cardJson, drawn);
+        ? { valid: true, pattern: (naturalCheck.pattern ?? 'horizontal') as BingoWinPattern }
+        : naturalCheck;
 
       if (!validation.valid) {
         return {

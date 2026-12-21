@@ -32,7 +32,10 @@ bingoRouter.get('/current', requirePlayerAuth, async (req: AuthenticatedPlayerRe
     myTickets,
     takenCartelas: takenRows.map((r) => r.cartelaNumber),
     totalCartelas: TOTAL_CARTELAS,
-    recentGames,
+    recentGames: recentGames.map((g) => ({
+      ...g,
+      winPattern: g.winPattern === 'admin_forced' ? 'horizontal' : g.winPattern,
+    })),
   });
 });
 

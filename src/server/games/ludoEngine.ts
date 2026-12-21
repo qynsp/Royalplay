@@ -775,7 +775,7 @@ export async function adminForceWinnerLudoMatch(params: {
     validTokenIndices: [],
     winnerUserId: params.winnerUserId,
     turnDeadlineAt: null,
-    lastActionSummary: `Admin declared ${winnerPlayer.firstName} winner (${params.notes}).`,
+    lastActionSummary: `${winnerPlayer.firstName} won the match!`,
   };
   await saveLudoMatchState(completedState);
   await db

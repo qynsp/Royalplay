@@ -164,12 +164,23 @@ coreRouter.get('/wallet', requirePlayerAuth, async (req: AuthenticatedPlayerRequ
 
   res.json({
     wallet,
-    ledger,
+    ledger: ledger.map((tx) => ({
+      ...tx,
+      description: cleanPlayerLedgerDescription(tx.description),
+    })),
     deposits: activity.deposits,
     withdrawals: activity.withdrawals,
     paymentSettings: paymentSettingsData,
   });
 });
+
+function cleanPlayerLedgerDescription(description: string): string {
+  return description
+    .replace(/\s*\(admin_forced\)/gi, '')
+    .replace(/\s*\(admin force win\)/gi, '')
+    .replace(/admin forced win/gi, 'win')
+    .replace(/admin_forced/gi, 'horizontal');
+}
 
 coreRouter.post('/wallet/deposit', requirePlayerAuth, async (req: AuthenticatedPlayerRequest, res) => {
   const schema = z.object({
@@ -326,7 +337,17 @@ coreRouter.get('/history', requirePlayerAuth, async (req: AuthenticatedPlayerReq
       .limit(25),
   ]);
 
-  res.json({ ledger, bingo: bingoHist, keno: kenoHist, ludo: ludoHist });
+  const sanitizedBingo = bingoHist.map((row) => ({
+    ...row,
+    winPattern: row.winPattern === 'admin_forced' ? 'horizontal' : row.winPattern,
+  }));
+
+  const sanitizedLedger = ledger.map((tx) => ({
+    ...tx,
+    description: cleanPlayerLedgerDescription(tx.description),
+  }));
+
+  res.json({ ledger: sanitizedLedger, bingo: sanitizedBingo, keno: kenoHist, ludo: ludoHist });
 });
 
 coreRouter.get('/support/tickets', requirePlayerAuth, async (req: AuthenticatedPlayerRequest, res) => {

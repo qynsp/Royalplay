@@ -28,7 +28,9 @@ import {
 } from '../../db/schema.ts';
 import {
   hashPassword,
+  isEnvManagedAdmin,
   requireAdminAuth,
+  safeEqualStrings,
   signAdminJwt,
   verifyPassword,
   type AuthenticatedAdminRequest,
@@ -135,7 +137,7 @@ adminRouter.post('/auth/login', async (req, res) => {
   let [admin] = await db.select().from(adminUsers).where(eq(adminUsers.username, uname)).limit(1);
 
   if (envPass && uname === envUser) {
-    if (parsed.data.password !== envPass) {
+    if (!safeEqualStrings(parsed.data.password, envPass)) {
       res.status(401).json({ error: 'Invalid admin credentials.' });
       return;
     }
@@ -148,6 +150,12 @@ adminRouter.post('/auth/login', async (req, res) => {
           role: 'super_admin',
           status: 'active',
         })
+        .returning();
+    } else if (!verifyPassword(envPass, admin.passwordHash)) {
+      [admin] = await db
+        .update(adminUsers)
+        .set({ passwordHash: hashPassword(envPass) })
+        .where(eq(adminUsers.id, admin.id))
         .returning();
     }
   } else {
@@ -170,14 +178,70 @@ adminRouter.post('/auth/login', async (req, res) => {
   const token = signAdminJwt(admin.id, admin.username, admin.role);
   res.json({
     token,
-    admin: { id: admin.id, username: admin.username, role: admin.role },
+    admin: {
+      id: admin.id,
+      username: admin.username,
+      role: admin.role,
+      passwordManagedByEnv: isEnvManagedAdmin(admin.username),
+    },
   });
 });
 
 adminRouter.use(requireAdminAuth);
 
 adminRouter.get('/me', (req: AuthenticatedAdminRequest, res) => {
-  res.json({ admin: req.admin });
+  res.json({
+    admin: req.admin
+      ? {
+          ...req.admin,
+          passwordManagedByEnv: isEnvManagedAdmin(req.admin.username),
+        }
+      : undefined,
+  });
+});
+
+adminRouter.post('/auth/change-password', async (req: AuthenticatedAdminRequest, res) => {
+  const schema = z.object({
+    currentPassword: z.string().min(1, 'Current password is required.'),
+    newPassword: z.string().min(6, 'New password must be at least 6 characters.').max(128),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password payload.' });
+    return;
+  }
+
+  const adminId = req.admin!.id;
+  if (isEnvManagedAdmin(req.admin!.username)) {
+    res.status(409).json({
+      error:
+        'This account password is managed by ADMIN_INITIAL_PASSWORD in your environment variables. Update it there and restart the server.',
+    });
+    return;
+  }
+
+  const db = getDb();
+  const [admin] = await db.select().from(adminUsers).where(eq(adminUsers.id, adminId)).limit(1);
+  if (!admin || !verifyPassword(parsed.data.currentPassword, admin.passwordHash)) {
+    res.status(401).json({ error: 'Current password is incorrect.' });
+    return;
+  }
+
+  await db
+    .update(adminUsers)
+    .set({ passwordHash: hashPassword(parsed.data.newPassword) })
+    .where(eq(adminUsers.id, admin.id));
+
+  await logAdminAction({
+    adminId: admin.id,
+    action: 'admin.password_change',
+    targetType: 'admin_user',
+    targetId: String(admin.id),
+    details: { username: admin.username },
+    ipAddress: req.ip,
+  });
+
+  res.json({ ok: true });
 });
 
 // ============================================================================
@@ -1258,7 +1322,12 @@ adminRouter.get('/operators', async (req: AuthenticatedAdminRequest, res) => {
     })
     .from(adminUsers)
     .orderBy(desc(adminUsers.id));
-  res.json({ operators: rows });
+  res.json({
+    operators: rows.map((op) => ({
+      ...op,
+      passwordManagedByEnv: isEnvManagedAdmin(op.username),
+    })),
+  });
 });
 
 adminRouter.post('/operators', async (req: AuthenticatedAdminRequest, res) => {
@@ -1347,6 +1416,52 @@ adminRouter.post('/operators/:id/toggle', async (req: AuthenticatedAdminRequest,
     ipAddress: req.ip,
   });
   res.json({ operator: updated });
+});
+
+adminRouter.post('/operators/:id/password', async (req: AuthenticatedAdminRequest, res) => {
+  if (req.admin?.role !== 'super_admin') {
+    res.status(403).json({ error: 'Super admin privileges required.' });
+    return;
+  }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    res.status(400).json({ error: 'Invalid operator ID.' });
+    return;
+  }
+  const schema = z.object({
+    newPassword: z.string().min(6, 'New password must be at least 6 characters.').max(128),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password payload.' });
+    return;
+  }
+  const db = getDb();
+  const [existing] = await db.select().from(adminUsers).where(eq(adminUsers.id, id)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: 'Operator not found.' });
+    return;
+  }
+  if (isEnvManagedAdmin(existing.username)) {
+    res.status(409).json({
+      error:
+        'This account password is managed by ADMIN_INITIAL_PASSWORD in your environment variables. Update it there and restart the server.',
+    });
+    return;
+  }
+  await db
+    .update(adminUsers)
+    .set({ passwordHash: hashPassword(parsed.data.newPassword) })
+    .where(eq(adminUsers.id, id));
+  await logAdminAction({
+    adminId: req.admin!.id,
+    action: 'operator.password_reset',
+    targetType: 'admin_user',
+    targetId: String(id),
+    details: { username: existing.username },
+    ipAddress: req.ip,
+  });
+  res.json({ ok: true });
 });
 
 adminRouter.get('/announcements', async (_req, res) => {

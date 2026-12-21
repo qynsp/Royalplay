@@ -8,6 +8,7 @@ import {
   FileText,
   Gamepad2,
   Image as ImageIcon,
+  KeyRound,
   LifeBuoy,
   LogOut,
   Play,
@@ -138,12 +139,16 @@ interface AdminOperatorRow {
   status: string;
   lastLoginAt: string | null;
   createdAt: string;
+  passwordManagedByEnv?: boolean;
 }
 
 export function AdminDashboard({ onBackToApp, onNotify }: AdminDashboardProps) {
-  const [adminUser, setAdminUser] = useState<{ id: number; username: string; role: string } | null>(
-    null
-  );
+  const [adminUser, setAdminUser] = useState<{
+    id: number;
+    username: string;
+    role: string;
+    passwordManagedByEnv?: boolean;
+  } | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [username, setUsername] = useState('admin');
@@ -246,15 +251,21 @@ export function AdminDashboard({ onBackToApp, onNotify }: AdminDashboardProps) {
   const [replyText, setReplyText] = useState<Record<number, string>>({});
   const [annTitle, setAnnTitle] = useState('');
   const [annMsg, setAnnMsg] = useState('');
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [currentPasswordDraft, setCurrentPasswordDraft] = useState('');
+  const [newPasswordDraft, setNewPasswordDraft] = useState('');
+  const [confirmPasswordDraft, setConfirmPasswordDraft] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [resetOpTarget, setResetOpTarget] = useState<{ id: number; username: string } | null>(null);
+  const [resetOpPassword, setResetOpPassword] = useState('');
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
         if (getAdminToken()) {
-          const me = await apiRequest<{ admin: { id: number; username: string; role: string } }>(
-            '/api/admin/me',
-            { authMode: 'admin' }
-          );
+          const me = await apiRequest<{
+            admin: { id: number; username: string; role: string; passwordManagedByEnv?: boolean };
+          }>('/api/admin/me', { authMode: 'admin' });
           setAdminUser(me.admin);
         } else {
           const status = await apiRequest<{ needsBootstrap: boolean }>('/api/admin/auth/status', {
@@ -350,14 +361,14 @@ export function AdminDashboard({ onBackToApp, onNotify }: AdminDashboardProps) {
     setSubmittingAuth(true);
     try {
       const endpoint = needsBootstrap ? '/api/admin/auth/bootstrap' : '/api/admin/auth/login';
-      const res = await apiRequest<{ token: string; admin: { id: number; username: string; role: string } }>(
-        endpoint,
-        {
-          method: 'POST',
-          authMode: 'none',
-          body: JSON.stringify({ username: username.trim(), password }),
-        }
-      );
+      const res = await apiRequest<{
+        token: string;
+        admin: { id: number; username: string; role: string; passwordManagedByEnv?: boolean };
+      }>(endpoint, {
+        method: 'POST',
+        authMode: 'none',
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
       setAdminToken(res.token);
       setAdminUser(res.admin);
       setNeedsBootstrap(false);
@@ -479,6 +490,19 @@ export function AdminDashboard({ onBackToApp, onNotify }: AdminDashboardProps) {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentPasswordDraft('');
+              setNewPasswordDraft('');
+              setConfirmPasswordDraft('');
+              setShowChangePassword(true);
+            }}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Password
+          </button>
           <button
             type="button"
             onClick={loadSectionData}
@@ -2132,30 +2156,49 @@ export function AdminDashboard({ onBackToApp, onNotify }: AdminDashboardProps) {
                     <span className="font-bold text-white">{op.username}</span> ·{' '}
                     <span className="uppercase text-amber-300">{op.role}</span> ·{' '}
                     <span className="text-slate-400">{op.status}</span>
+                    {op.passwordManagedByEnv && (
+                      <span className="ml-2 rounded-md border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                        ENV-MANAGED
+                      </span>
+                    )}
                   </div>
-                  {op.id !== adminUser.id && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await apiRequest(`/api/admin/operators/${op.id}/toggle`, {
-                            method: 'POST',
-                            authMode: 'admin',
-                          });
-                          loadSectionData();
-                        } catch (err) {
-                          onNotify(err instanceof Error ? err.message : 'Toggle failed', 'error');
-                        }
-                      }}
-                      className={`rounded-lg px-2.5 py-1 font-bold ${
-                        op.status === 'active'
-                          ? 'bg-rose-500/20 text-rose-300'
-                          : 'bg-emerald-500/20 text-emerald-300'
-                      }`}
-                    >
-                      {op.status === 'active' ? 'Disable' : 'Enable'}
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {!op.passwordManagedByEnv && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetOpTarget({ id: op.id, username: op.username });
+                          setResetOpPassword('');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 font-bold text-amber-200 hover:bg-amber-400/20"
+                      >
+                        <KeyRound className="h-3 w-3" /> Reset Password
+                      </button>
+                    )}
+                    {op.id !== adminUser.id && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiRequest(`/api/admin/operators/${op.id}/toggle`, {
+                              method: 'POST',
+                              authMode: 'admin',
+                            });
+                            loadSectionData();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Toggle failed', 'error');
+                          }
+                        }}
+                        className={`rounded-lg px-2.5 py-1 font-bold ${
+                          op.status === 'active'
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : 'bg-emerald-500/20 text-emerald-300'
+                        }`}
+                      >
+                        {op.status === 'active' ? 'Disable' : 'Enable'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -2479,6 +2522,190 @@ export function AdminDashboard({ onBackToApp, onNotify }: AdminDashboardProps) {
                 ))}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* CHANGE OWN PASSWORD MODAL */}
+      {showChangePassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121826] p-5 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-amber-400" />
+                <h3 className="text-base font-bold text-white">Change Admin Password</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowChangePassword(false)}
+                className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {adminUser.passwordManagedByEnv ? (
+              <div className="mt-4 space-y-3 rounded-xl border border-sky-400/25 bg-sky-500/10 p-3.5 text-slate-200">
+                <p className="font-semibold text-sky-200">
+                  Managed by Environment Variable
+                </p>
+                <p className="leading-relaxed text-slate-300">
+                  Your <span className="font-mono font-bold text-white">{adminUser.username}</span>{' '}
+                  account password is controlled by{' '}
+                  <span className="font-mono text-amber-200">ADMIN_INITIAL_PASSWORD</span>. Update
+                  that secret in your hosting/environment settings and restart the server to apply
+                  the new password.
+                </p>
+              </div>
+            ) : (
+              <form
+                className="mt-4 space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (newPasswordDraft !== confirmPasswordDraft) {
+                    onNotify('New passwords do not match.', 'error');
+                    return;
+                  }
+                  if (newPasswordDraft.length < 6) {
+                    onNotify('New password must be at least 6 characters.', 'error');
+                    return;
+                  }
+                  setSavingPassword(true);
+                  try {
+                    await apiRequest('/api/admin/auth/change-password', {
+                      method: 'POST',
+                      authMode: 'admin',
+                      body: JSON.stringify({
+                        currentPassword: currentPasswordDraft,
+                        newPassword: newPasswordDraft,
+                      }),
+                    });
+                    setShowChangePassword(false);
+                    setCurrentPasswordDraft('');
+                    setNewPasswordDraft('');
+                    setConfirmPasswordDraft('');
+                    onNotify('Admin password updated successfully.', 'success');
+                  } catch (err) {
+                    onNotify(
+                      err instanceof Error ? err.message : 'Password change failed',
+                      'error'
+                    );
+                  } finally {
+                    setSavingPassword(false);
+                  }
+                }}
+              >
+                <div>
+                  <label className="text-slate-400">Current Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={currentPasswordDraft}
+                    onChange={(e) => setCurrentPasswordDraft(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#0e1422] px-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400">New Password (min 6 chars)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPasswordDraft}
+                    onChange={(e) => setNewPasswordDraft(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#0e1422] px-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400">Confirm New Password</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPasswordDraft}
+                    onChange={(e) => setConfirmPasswordDraft(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#0e1422] px-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingPassword}
+                  className="min-h-[42px] w-full rounded-xl bg-amber-400 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                >
+                  {savingPassword ? 'Updating...' : 'Save New Password'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* RESET OPERATOR PASSWORD MODAL (SUPER ADMIN) */}
+      {resetOpTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121826] p-5 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-amber-400" />
+                <h3 className="text-base font-bold text-white">
+                  Reset Password: {resetOpTarget.username}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetOpTarget(null)}
+                className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form
+              className="mt-4 space-y-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (resetOpPassword.length < 6) {
+                  onNotify('New password must be at least 6 characters.', 'error');
+                  return;
+                }
+                setSavingPassword(true);
+                try {
+                  await apiRequest(`/api/admin/operators/${resetOpTarget.id}/password`, {
+                    method: 'POST',
+                    authMode: 'admin',
+                    body: JSON.stringify({ newPassword: resetOpPassword }),
+                  });
+                  setResetOpTarget(null);
+                  setResetOpPassword('');
+                  onNotify(`Password reset for ${resetOpTarget.username}.`, 'success');
+                } catch (err) {
+                  onNotify(
+                    err instanceof Error ? err.message : 'Password reset failed',
+                    'error'
+                  );
+                } finally {
+                  setSavingPassword(false);
+                }
+              }}
+            >
+              <div>
+                <label className="text-slate-400">New Password (min 6 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={resetOpPassword}
+                  onChange={(e) => setResetOpPassword(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#0e1422] px-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingPassword}
+                className="min-h-[42px] w-full rounded-xl bg-amber-400 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+              >
+                {savingPassword ? 'Resetting...' : 'Reset Operator Password'}
+              </button>
+            </form>
           </div>
         </div>
       )}

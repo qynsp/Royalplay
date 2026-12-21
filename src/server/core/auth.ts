@@ -187,6 +187,19 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, original);
 }
 
+export function safeEqualStrings(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+export function isEnvManagedAdmin(username: string): boolean {
+  const envPass = process.env.ADMIN_INITIAL_PASSWORD?.trim();
+  if (!envPass) return false;
+  const envUser = (process.env.ADMIN_INITIAL_USERNAME?.trim() || 'admin').toLowerCase();
+  return username.trim().toLowerCase() === envUser;
+}
+
 function generateReferralCode(telegramId: string): string {
   const suffix = crypto.createHash('sha256').update(telegramId).digest('hex').slice(0, 6).toUpperCase();
   return `RP${suffix}`;
@@ -290,6 +303,11 @@ export async function ensureEnvAdminSeeded(): Promise<void> {
       role: 'super_admin',
       status: 'active',
     });
+  } else if (!verifyPassword(initialPassword, existing[0].passwordHash)) {
+    await db
+      .update(adminUsers)
+      .set({ passwordHash: hashPassword(initialPassword) })
+      .where(eq(adminUsers.id, existing[0].id));
   }
 }
 
